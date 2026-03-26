@@ -1,0 +1,1988 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSTM Code Generator — Deep Learning Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0c1120;
+    --surface2: #111827;
+    --border: #1e2d4a;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+  }
+ 
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+ 
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+ 
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+ 
+  /* Ambient glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 800px; height: 400px;
+    background: radial-gradient(ellipse, rgba(124,58,237,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+ 
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+ 
+  /* ─── HEADER ─── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5,8,16,0.8);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+ 
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+ 
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow);
+  }
+ 
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+  }
+ 
+  .logo-text span { color: var(--accent); }
+ 
+  .header-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+ 
+  .badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+ 
+  .badge-model {
+    background: rgba(124,58,237,0.2);
+    border: 1px solid rgba(124,58,237,0.4);
+    color: #a78bfa;
+  }
+ 
+  .badge-status {
+    background: rgba(16,185,129,0.15);
+    border: 1px solid rgba(16,185,129,0.4);
+    color: var(--accent3);
+  }
+ 
+  .badge-status::before {
+    content: '●';
+    margin-right: 5px;
+    animation: pulse 2s infinite;
+  }
+ 
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+ 
+  /* ─── MAIN LAYOUT ─── */
+  .main {
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    gap: 0;
+    height: calc(100vh - 65px);
+  }
+ 
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    overflow-y: auto;
+    background: rgba(12,17,32,0.6);
+  }
+ 
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+ 
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+ 
+  .form-group {
+    margin-bottom: 20px;
+  }
+ 
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+ 
+  select, input[type="range"], input[type="number"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+ 
+  select {
+    padding: 8px 10px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2364748b'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+ 
+  select:focus, input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,212,255,0.1);
+  }
+ 
+  input[type="range"] {
+    padding: 0;
+    height: 4px;
+    border: none;
+    border-radius: 2px;
+    background: var(--border);
+    cursor: pointer;
+    accent-color: var(--accent);
+    margin-top: 6px;
+  }
+ 
+  input[type="number"] {
+    padding: 7px 10px;
+  }
+ 
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+ 
+  .range-val {
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 32px;
+    text-align: right;
+  }
+ 
+  .btn {
+    width: 100%;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+ 
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: white;
+    box-shadow: 0 4px 15px rgba(0,212,255,0.2);
+  }
+ 
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 25px rgba(0,212,255,0.35);
+  }
+ 
+  .btn-primary:active { transform: translateY(0); }
+ 
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-top: 8px;
+  }
+ 
+  .btn-secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+ 
+  .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+ 
+  .model-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+ 
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+  }
+ 
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+ 
+  .stat-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+ 
+  .stat-value.green { color: var(--accent3); }
+  .stat-value.purple { color: #a78bfa; }
+  .stat-value.amber { color: var(--warn); }
+ 
+  /* ─── CENTER / EDITOR ─── */
+  .editor-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+ 
+  .editor-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    padding: 0 16px;
+  }
+ 
+  .tab {
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+ 
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+ 
+  .tab:hover:not(.active) { color: var(--text); }
+ 
+  .tab-content { display: none; flex: 1; overflow: hidden; }
+  .tab-content.active { display: flex; flex-direction: column; }
+ 
+  /* Prompt area */
+  .prompt-area {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+ 
+  .prompt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+ 
+  .prompt-label {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+ 
+  .char-count {
+    font-size: 11px;
+    color: var(--muted);
+  }
+ 
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 12px;
+    resize: none;
+    height: 100px;
+    transition: border-color 0.2s;
+  }
+ 
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+ 
+  .seed-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+ 
+  .chip {
+    padding: 4px 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+ 
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+ 
+  /* Output code area */
+  .output-area {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+ 
+  .output-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+ 
+  .output-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+ 
+  .output-lang {
+    font-size: 12px;
+    color: var(--accent3);
+    background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.3);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+ 
+  .output-tokens {
+    font-size: 11px;
+    color: var(--muted);
+  }
+ 
+  .toolbar-actions {
+    display: flex;
+    gap: 6px;
+  }
+ 
+  .icon-btn {
+    width: 30px; height: 30px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+ 
+  .icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+ 
+  .code-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre;
+    position: relative;
+  }
+ 
+  .code-output::-webkit-scrollbar { width: 6px; }
+  .code-output::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+ 
+  .code-placeholder {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    margin-top: 60px;
+    line-height: 2;
+  }
+ 
+  .code-placeholder .icon { font-size: 40px; margin-bottom: 12px; }
+ 
+  /* Syntax highlighting classes */
+  .kw { color: #c792ea; }
+  .fn { color: #82aaff; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cm { color: #546e7a; font-style: italic; }
+  .cls { color: #ffcb6b; }
+  .op { color: #89ddff; }
+ 
+  /* Typing cursor */
+  .typing-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1.2em;
+    background: var(--accent);
+    animation: blink 0.8s infinite;
+    vertical-align: text-bottom;
+    margin-left: 1px;
+  }
+ 
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+ 
+  /* Progress bar */
+  .generation-progress {
+    height: 2px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+ 
+  .generation-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    width: 0%;
+    transition: width 0.1s;
+    box-shadow: 0 0 8px var(--accent);
+  }
+ 
+  /* ─── RIGHT PANEL ─── */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    padding: 24px 16px;
+    overflow-y: auto;
+    background: rgba(12,17,32,0.6);
+  }
+ 
+  .right-panel::-webkit-scrollbar { width: 4px; }
+  .right-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+ 
+  /* LSTM Architecture Viz */
+  .arch-viz {
+    margin-bottom: 24px;
+  }
+ 
+  .lstm-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+ 
+  .lstm-cell.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(0,212,255,0.15);
+  }
+ 
+  .lstm-cell::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.04), transparent);
+    transform: translateX(-100%);
+    animation: none;
+  }
+ 
+  .lstm-cell.active::before {
+    animation: shimmer 1.5s infinite;
+  }
+ 
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+ 
+  .cell-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+ 
+  .cell-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+ 
+  .cell-units {
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+ 
+  .cell-bars {
+    display: flex;
+    gap: 3px;
+    align-items: flex-end;
+    height: 24px;
+  }
+ 
+  .cell-bar {
+    flex: 1;
+    background: var(--accent2);
+    border-radius: 2px;
+    opacity: 0.6;
+    transition: height 0.5s, opacity 0.3s;
+  }
+ 
+  .lstm-cell.active .cell-bar { opacity: 1; }
+ 
+  .arrow-down {
+    text-align: center;
+    color: var(--border);
+    font-size: 16px;
+    line-height: 1;
+    margin: 2px 0;
+  }
+ 
+  /* Probability distribution */
+  .prob-dist {
+    margin-bottom: 24px;
+  }
+ 
+  .prob-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+ 
+  .prob-token {
+    font-size: 11px;
+    color: var(--accent);
+    min-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+ 
+  .prob-bar-wrap {
+    flex: 1;
+    height: 14px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+ 
+  .prob-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+ 
+  .prob-val {
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 35px;
+    text-align: right;
+  }
+ 
+  /* History */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+ 
+  .history-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+ 
+  .history-item:hover {
+    border-color: var(--accent2);
+    background: rgba(124,58,237,0.05);
+  }
+ 
+  .history-prompt {
+    font-size: 11px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+ 
+  .history-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+ 
+  .history-tag {
+    font-size: 10px;
+    color: var(--muted);
+  }
+ 
+  /* Loading state */
+  .loading-indicator {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,212,255,0.03);
+    font-size: 12px;
+    color: var(--accent);
+  }
+ 
+  .loading-indicator.visible { display: flex; }
+ 
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+ 
+  @keyframes spin { to { transform: rotate(360deg); } }
+ 
+  /* Metrics bar */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+ 
+  .metric-cell {
+    padding: 10px 16px;
+    border-right: 1px solid var(--border);
+  }
+ 
+  .metric-cell:last-child { border-right: none; }
+ 
+  .metric-label-sm {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+ 
+  .metric-val-sm {
+    font-size: 16px;
+    font-weight: 700;
+    margin-top: 1px;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+ 
+  .metric-val-sm.highlight { color: var(--accent); }
+ 
+  /* Perplexity chart */
+  .mini-chart {
+    margin-top: 8px;
+  }
+ 
+  /* ─── TRAINING TAB ─── */
+  .training-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 20px;
+  }
+ 
+  .train-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+ 
+  .train-card-title {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+ 
+  /* Chart canvas */
+  canvas { border-radius: 4px; }
+ 
+  .epoch-info {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+ 
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transform: translateY(60px);
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+ 
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+ 
+  @media (max-width: 1200px) {
+    .main { grid-template-columns: 240px 1fr; }
+    .right-panel { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+ 
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧠</div>
+    <div>
+      <div class="logo-text">LSTM <span>CodeGen</span></div>
+    </div>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-model">LSTM v2 · 256 units</span>
+    <span class="badge badge-status">Model Ready</span>
+  </div>
+</header>
+ 
+<!-- MAIN -->
+<div class="main">
+ 
+  <!-- SIDEBAR: Config -->
+  <aside class="sidebar">
+    <div class="section-title">Model Config</div>
+ 
+    <div class="form-group">
+      <label>Language / Domain</label>
+      <select id="lang" onchange="updateLang()">
+        <option value="python">Python</option>
+        <option value="javascript">JavaScript</option>
+        <option value="cpp">C++</option>
+        <option value="java">Java</option>
+        <option value="sql">SQL</option>
+        <option value="bash">Bash / Shell</option>
+      </select>
+    </div>
+ 
+    <div class="form-group">
+      <label>Code Type</label>
+      <select id="codeType">
+        <option value="function">Function / Method</option>
+        <option value="class">Class Definition</option>
+        <option value="algorithm">Algorithm</option>
+        <option value="neural_net">Neural Network</option>
+        <option value="data_pipeline">Data Pipeline</option>
+        <option value="api">REST API</option>
+      </select>
+    </div>
+ 
+    <div class="form-group">
+      <label>Temperature — <span id="tempVal" style="color:var(--accent)">0.7</span></label>
+      <div class="range-row">
+        <input type="range" id="temp" min="0.1" max="2.0" step="0.1" value="0.7"
+          oninput="document.getElementById('tempVal').textContent=this.value">
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
+        <span>Precise</span><span>Creative</span>
+      </div>
+    </div>
+ 
+    <div class="form-group">
+      <label>Max Tokens — <span id="tokensVal" style="color:var(--accent)">256</span></label>
+      <div class="range-row">
+        <input type="range" id="maxTokens" min="64" max="1024" step="64" value="256"
+          oninput="document.getElementById('tokensVal').textContent=this.value">
+      </div>
+    </div>
+ 
+    <div class="form-group">
+      <label>Top-K Sampling — <span id="topkVal" style="color:var(--accent)">40</span></label>
+      <div class="range-row">
+        <input type="range" id="topk" min="1" max="100" step="1" value="40"
+          oninput="document.getElementById('topkVal').textContent=this.value">
+      </div>
+    </div>
+ 
+    <div class="form-group">
+      <label>LSTM Layers — <span id="layersVal" style="color:var(--accent)">3</span></label>
+      <div class="range-row">
+        <input type="range" id="lstmLayers" min="1" max="6" step="1" value="3"
+          oninput="updateLayers(this.value)">
+      </div>
+    </div>
+ 
+    <button class="btn btn-primary" id="genBtn" onclick="generateCode()">
+      ▶ Generate Code
+    </button>
+    <button class="btn btn-secondary" onclick="resetOutput()">↺ Reset</button>
+ 
+    <div class="section-title" style="margin-top:24px">Runtime Stats</div>
+    <div class="model-stats">
+      <div class="stat-card">
+        <div class="stat-label">Perplexity</div>
+        <div class="stat-value" id="statPPL">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tokens/s</div>
+        <div class="stat-value green" id="statTPS">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Parameters</div>
+        <div class="stat-value purple">4.2M</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Vocab</div>
+        <div class="stat-value amber">8.5K</div>
+      </div>
+    </div>
+  </aside>
+ 
+  <!-- CENTER: Editor/Output -->
+  <div class="editor-panel">
+    <!-- Tabs -->
+    <div class="editor-tabs">
+      <div class="tab active" onclick="switchTab('generate',this)">⚡ Generate</div>
+      <div class="tab" onclick="switchTab('training',this)">📈 Training</div>
+      <div class="tab" onclick="switchTab('history',this)">🕐 History</div>
+    </div>
+ 
+    <!-- GENERATE TAB -->
+    <div class="tab-content active" id="tab-generate">
+      <!-- Metrics row -->
+      <div class="metrics-row">
+        <div class="metric-cell">
+          <div class="metric-label-sm">Generation</div>
+          <div class="metric-val-sm" id="mGen">Idle</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label-sm">Tokens Out</div>
+          <div class="metric-val-sm" id="mTokens">0</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label-sm">Elapsed</div>
+          <div class="metric-val-sm" id="mElapsed">0.0s</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label-sm">Confidence</div>
+          <div class="metric-val-sm" id="mConf">—</div>
+        </div>
+      </div>
+ 
+      <!-- Prompt input -->
+      <div class="prompt-area">
+        <div class="prompt-header">
+          <span class="prompt-label">SEED PROMPT</span>
+          <span class="char-count" id="charCount">0 / 300</span>
+        </div>
+        <textarea id="prompt" placeholder="e.g. def train_lstm_model(X, y, epochs=100):"
+          oninput="document.getElementById('charCount').textContent=this.value.length+' / 300'"
+          maxlength="300"></textarea>
+        <div class="seed-chips">
+          <div class="chip" onclick="setSeed('def binary_search(arr, target):')">binary search</div>
+          <div class="chip" onclick="setSeed('class LSTMCell(nn.Module):')">LSTM Cell</div>
+          <div class="chip" onclick="setSeed('def merge_sort(arr):')">merge sort</div>
+          <div class="chip" onclick="setSeed('class DataLoader:')">DataLoader</div>
+          <div class="chip" onclick="setSeed('def attention(Q, K, V):')">Attention</div>
+          <div class="chip" onclick="setSeed('SELECT * FROM users WHERE')">SQL query</div>
+        </div>
+      </div>
+ 
+      <!-- Loading indicator -->
+      <div class="loading-indicator" id="loadingBar">
+        <div class="spinner"></div>
+        <span id="loadingMsg">Initializing LSTM hidden states...</span>
+        <div style="flex:1"></div>
+        <span id="loadingPct" style="color:var(--muted)">0%</span>
+      </div>
+ 
+      <!-- Progress bar -->
+      <div class="generation-progress">
+        <div class="generation-progress-bar" id="progressBar"></div>
+      </div>
+ 
+      <!-- Output -->
+      <div class="output-area">
+        <div class="output-toolbar">
+          <div class="output-info">
+            <span class="output-lang" id="outLang">Python</span>
+            <span class="output-tokens" id="outTokenInfo">Ready to generate</span>
+          </div>
+          <div class="toolbar-actions">
+            <div class="icon-btn" onclick="copyCode()" title="Copy">📋</div>
+            <div class="icon-btn" onclick="downloadCode()" title="Download">⬇</div>
+            <div class="icon-btn" onclick="formatCode()" title="Format">✨</div>
+          </div>
+        </div>
+        <div class="code-output" id="codeOutput">
+          <div class="code-placeholder">
+            <div class="icon">💻</div>
+            Configure your model settings<br>
+            Enter a seed prompt<br>
+            and click <strong style="color:var(--accent)">Generate Code</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- TRAINING TAB -->
+    <div class="tab-content" id="tab-training">
+      <div class="training-grid">
+        <div class="train-card" style="grid-column: span 2;">
+          <div class="train-card-title">Loss Curve (Training vs Validation)</div>
+          <canvas id="lossChart" width="580" height="160"></canvas>
+          <div class="epoch-info">
+            <span>Epoch 1</span><span id="epochLabel">Epoch 50 / 50</span>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-title">Perplexity</div>
+          <canvas id="pplChart" width="260" height="120"></canvas>
+        </div>
+        <div class="train-card">
+          <div class="train-card-title">Accuracy</div>
+          <canvas id="accChart" width="260" height="120"></canvas>
+        </div>
+        <div class="train-card">
+          <div class="train-card-title">Hyperparameters</div>
+          <div style="font-size:12px;line-height:2;color:var(--muted)">
+            <div><span style="color:var(--text)">Hidden Units</span>: 256</div>
+            <div><span style="color:var(--text)">Embedding Dim</span>: 128</div>
+            <div><span style="color:var(--text)">Dropout</span>: 0.3</div>
+            <div><span style="color:var(--text)">Optimizer</span>: Adam</div>
+            <div><span style="color:var(--text)">LR</span>: 0.001</div>
+            <div><span style="color:var(--text)">Batch Size</span>: 64</div>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-title">Dataset Info</div>
+          <div style="font-size:12px;line-height:2;color:var(--muted)">
+            <div><span style="color:var(--text)">Corpus</span>: GitHub Code</div>
+            <div><span style="color:var(--text)">Tokens</span>: 2.4M</div>
+            <div><span style="color:var(--text)">Vocab Size</span>: 8,512</div>
+            <div><span style="color:var(--text)">Seq Length</span>: 128</div>
+            <div><span style="color:var(--text)">Train Split</span>: 90%</div>
+            <div><span style="color:var(--text)">Val Split</span>: 10%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- HISTORY TAB -->
+    <div class="tab-content" id="tab-history">
+      <div style="padding:20px">
+        <div class="section-title">Generation History</div>
+        <div class="history-list" id="historyList">
+          <div style="color:var(--muted);font-size:12px;margin-top:20px;text-align:center">
+            No generations yet. Start generating code!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- RIGHT PANEL -->
+  <aside class="right-panel">
+    <div class="section-title">LSTM Architecture</div>
+    <div class="arch-viz" id="archViz">
+      <!-- Layers rendered by JS -->
+    </div>
+ 
+    <div class="section-title" style="margin-top:4px">Next Token Probs</div>
+    <div class="prob-dist" id="probDist">
+      <div style="color:var(--muted);font-size:12px">Generate to see token probabilities</div>
+    </div>
+  </aside>
+ 
+</div><!-- /main -->
+</div><!-- /app -->
+ 
+<div class="toast" id="toast">✓ <span id="toastMsg">Copied!</span></div>
+ 
+<script>
+// ─── State ───
+let isGenerating = false;
+let genInterval = null;
+let progressInterval = null;
+let elapsedInterval = null;
+let outputTokens = 0;
+let startTime = null;
+let history = [];
+let currentLang = 'python';
+let numLayers = 3;
+ 
+const LANG_LABELS = {
+  python:'Python', javascript:'JavaScript', cpp:'C++',
+  java:'Java', sql:'SQL', bash:'Bash'
+};
+ 
+// ─── Code templates ───
+const TEMPLATES = {
+  python: {
+    function: `<span class="cm"># ✅ Fixed: Complete LSTM Code Generator — all methods implemented</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> typing <span class="kw">import</span> List, Tuple, Dict, Optional
+ 
+ 
+<span class="cm"># ── Activation helpers ──────────────────────────────────────────</span>
+ 
+<span class="kw">def</span> <span class="fn">sigmoid</span>(x: np.ndarray) -> np.ndarray:
+    <span class="str">"""Numerically stable sigmoid."""</span>
+    <span class="kw">return</span> np.where(
+        x >= <span class="num">0</span>,
+        <span class="num">1.0</span> <span class="op">/</span> (<span class="num">1.0</span> <span class="op">+</span> np.<span class="fn">exp</span>(<span class="op">-</span>x)),
+        np.<span class="fn">exp</span>(x) <span class="op">/</span> (<span class="num">1.0</span> <span class="op">+</span> np.<span class="fn">exp</span>(x))
+    )
+ 
+ 
+<span class="kw">def</span> <span class="fn">softmax</span>(x: np.ndarray) -> np.ndarray:
+    <span class="str">"""Numerically stable softmax (subtract max before exp)."""</span>
+    e = np.<span class="fn">exp</span>(x <span class="op">-</span> np.<span class="fn">max</span>(x))
+    <span class="kw">return</span> e <span class="op">/</span> e.<span class="fn">sum</span>()
+ 
+ 
+<span class="cm"># ── Single LSTM cell (one time step, one layer) ─────────────────</span>
+ 
+<span class="kw">def</span> <span class="fn">lstm_cell_forward</span>(
+    x_t:    np.ndarray,   <span class="cm"># (input_dim,)</span>
+    h_prev: np.ndarray,   <span class="cm"># (hidden_dim,)</span>
+    c_prev: np.ndarray,   <span class="cm"># (hidden_dim,)</span>
+    Wf: np.ndarray, bf: np.ndarray,   <span class="cm"># forget gate weights & bias</span>
+    Wi: np.ndarray, bi: np.ndarray,   <span class="cm"># input  gate weights & bias</span>
+    Wg: np.ndarray, bg: np.ndarray,   <span class="cm"># cell   gate weights & bias</span>
+    Wo: np.ndarray, bo: np.ndarray,   <span class="cm"># output gate weights & bias</span>
+) -> Tuple[np.ndarray, np.ndarray]:
+    <span class="str">"""
+    One LSTM time-step for a single layer.
+    
+    Each weight matrix W* has shape (hidden_dim, input_dim + hidden_dim).
+    We concatenate [x_t, h_prev] into a single vector and multiply once,
+    which is equivalent to W_x @ x + W_h @ h but in one matmul.
+    
+    Returns
+    -------
+    h_t : new hidden state  (hidden_dim,)
+    c_t : new cell  state   (hidden_dim,)
+    """</span>
+    z = np.<span class="fn">concatenate</span>([x_t, h_prev])   <span class="cm"># (input_dim + hidden_dim,)</span>
+ 
+    f_t = <span class="fn">sigmoid</span>(Wf <span class="op">@</span> z <span class="op">+</span> bf)           <span class="cm"># forget gate  → [0,1]</span>
+    i_t = <span class="fn">sigmoid</span>(Wi <span class="op">@</span> z <span class="op">+</span> bi)           <span class="cm"># input  gate  → [0,1]</span>
+    g_t = np.<span class="fn">tanh</span>  (Wg <span class="op">@</span> z <span class="op">+</span> bg)         <span class="cm"># cell   gate  → [-1,1]</span>
+    o_t = <span class="fn">sigmoid</span>(Wo <span class="op">@</span> z <span class="op">+</span> bo)           <span class="cm"># output gate  → [0,1]</span>
+ 
+    c_t = f_t <span class="op">*</span> c_prev <span class="op">+</span> i_t <span class="op">*</span> g_t       <span class="cm"># update cell state</span>
+    h_t = o_t <span class="op">*</span> np.<span class="fn">tanh</span>(c_t)              <span class="cm"># new hidden state</span>
+    <span class="kw">return</span> h_t, c_t
+ 
+ 
+<span class="cm"># ── Full model ──────────────────────────────────────────────────</span>
+ 
+<span class="kw">class</span> <span class="cls">LSTMCodeGenerator</span>:
+    <span class="str">"""
+    Multi-layer character/token-level LSTM code generator.
+ 
+    Architecture
+    ------------
+    Token IDs → Embedding → LSTM Layer 1 → … → LSTM Layer N
+               → Linear projection → softmax → next-token probs
+    """</span>
+ 
+    EOS_TOKEN: int = <span class="num">1</span>   <span class="cm"># reserved end-of-sequence id</span>
+    PAD_TOKEN: int = <span class="num">0</span>   <span class="cm"># reserved padding id</span>
+ 
+    <span class="kw">def</span> <span class="fn">__init__</span>(
+        self,
+        vocab: Dict[str, int],         <span class="cm"># token → id mapping</span>
+        embed_dim:    int = <span class="num">128</span>,
+        hidden_units: int = <span class="num">256</span>,
+        num_layers:   int = <span class="num">3</span>,
+    ):
+        self.vocab        = vocab
+        self.id2token     = {v: k <span class="kw">for</span> k, v <span class="kw">in</span> vocab.<span class="fn">items</span>()}
+        self.vocab_size   = <span class="fn">len</span>(vocab)
+        self.embed_dim    = embed_dim
+        self.hidden_units = hidden_units
+        self.num_layers   = num_layers
+ 
+        <span class="cm"># ── Embedding matrix: (vocab_size, embed_dim) ──</span>
+        <span class="cm"># Each row is the dense vector for one token id.</span>
+        self.embeddings = np.random.<span class="fn">randn</span>(
+            self.vocab_size, embed_dim
+        ) <span class="op">*</span> <span class="num">0.01</span>
+ 
+        <span class="cm"># ── Per-layer LSTM weights ──────────────────────</span>
+        <span class="cm"># Layer 0 takes embed_dim input; deeper layers take hidden_units.</span>
+        self.layers: List[Dict] = []
+        <span class="kw">for</span> layer_idx <span class="kw">in</span> <span class="fn">range</span>(num_layers):
+            in_dim = embed_dim <span class="kw">if</span> layer_idx == <span class="num">0</span> <span class="kw">else</span> hidden_units
+            W_shape = (hidden_units, in_dim <span class="op">+</span> hidden_units)
+            b_shape = (hidden_units,)
+            scale   = np.<span class="fn">sqrt</span>(<span class="num">2.0</span> <span class="op">/</span> (in_dim <span class="op">+</span> hidden_units))
+            self.layers.<span class="fn">append</span>({
+                <span class="str">"Wf"</span>: np.random.<span class="fn">randn</span>(*W_shape) <span class="op">*</span> scale,
+                <span class="str">"bf"</span>: np.<span class="fn">ones</span>(b_shape),     <span class="cm"># bias=1 → forget gate open</span>
+                <span class="str">"Wi"</span>: np.random.<span class="fn">randn</span>(*W_shape) <span class="op">*</span> scale,
+                <span class="str">"bi"</span>: np.<span class="fn">zeros</span>(b_shape),
+                <span class="str">"Wg"</span>: np.random.<span class="fn">randn</span>(*W_shape) <span class="op">*</span> scale,
+                <span class="str">"bg"</span>: np.<span class="fn">zeros</span>(b_shape),
+                <span class="str">"Wo"</span>: np.random.<span class="fn">randn</span>(*W_shape) <span class="op">*</span> scale,
+                <span class="str">"bo"</span>: np.<span class="fn">zeros</span>(b_shape),
+            })
+ 
+        <span class="cm"># ── Output projection: hidden → vocab logits ───</span>
+        self.W_out = np.random.<span class="fn">randn</span>(
+            self.vocab_size, hidden_units
+        ) <span class="op">*</span> <span class="num">0.01</span>
+        self.b_out = np.<span class="fn">zeros</span>(self.vocab_size)
+ 
+    <span class="cm"># ── Tokeniser (character-level for simplicity) ─</span>
+ 
+    <span class="kw">def</span> <span class="fn">tokenize</span>(self, text: str) -> List[int]:
+        <span class="str">"""Map each character to its vocab id (unknown → 2)."""</span>
+        <span class="kw">return</span> [self.vocab.<span class="fn">get</span>(ch, <span class="num">2</span>) <span class="kw">for</span> ch <span class="kw">in</span> text]
+ 
+    <span class="kw">def</span> <span class="fn">decode</span>(self, ids: List[int]) -> str:
+        <span class="str">"""Convert token ids back to a string."""</span>
+        <span class="kw">return</span> <span class="str">""</span>.<span class="fn">join</span>(
+            self.id2token.<span class="fn">get</span>(i, <span class="str">"?"</span>)
+            <span class="kw">for</span> i <span class="kw">in</span> ids
+            <span class="kw">if</span> i != self.EOS_TOKEN
+        )
+ 
+    <span class="cm"># ── Hidden-state initialiser ───────────────────</span>
+ 
+    <span class="kw">def</span> <span class="fn">init_hidden</span>(
+        self
+    ) -> List[Tuple[np.ndarray, np.ndarray]]:
+        <span class="str">"""Return zeroed (h, c) for every layer."""</span>
+        <span class="kw">return</span> [
+            (np.<span class="fn">zeros</span>(self.hidden_units),
+             np.<span class="fn">zeros</span>(self.hidden_units))
+            <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(self.num_layers)
+        ]
+ 
+    <span class="cm"># ── Single-step forward pass ───────────────────</span>
+ 
+    <span class="kw">def</span> <span class="fn">forward</span>(
+        self,
+        token_id: int,
+        hidden:   List[Tuple[np.ndarray, np.ndarray]],
+    ) -> Tuple[np.ndarray, List[Tuple[np.ndarray, np.ndarray]]]:
+        <span class="str">"""
+        Run one token through all LSTM layers.
+ 
+        Parameters
+        ----------
+        token_id : integer id of the current input token
+        hidden   : list of (h, c) tuples, one per layer
+ 
+        Returns
+        -------
+        logits : raw scores over vocab  (vocab_size,)
+        hidden : updated (h, c) states for every layer
+        """</span>
+        <span class="cm"># 1. Embedding lookup — use the token's row vector</span>
+        x = self.embeddings[token_id]          <span class="cm"># (embed_dim,)</span>
+ 
+        <span class="cm"># 2. Pass through each LSTM layer in sequence</span>
+        new_hidden = []
+        <span class="kw">for</span> layer_idx, (h, c) <span class="kw">in</span> <span class="fn">enumerate</span>(hidden):
+            lw = self.layers[layer_idx]
+            h, c = <span class="fn">lstm_cell_forward</span>(
+                x, h, c,
+                lw[<span class="str">"Wf"</span>], lw[<span class="str">"bf"</span>],
+                lw[<span class="str">"Wi"</span>], lw[<span class="str">"bi"</span>],
+                lw[<span class="str">"Wg"</span>], lw[<span class="str">"bg"</span>],
+                lw[<span class="str">"Wo"</span>], lw[<span class="str">"bo"</span>],
+            )
+            new_hidden.<span class="fn">append</span>((h, c))
+            x = h    <span class="cm"># next layer's input = this layer's hidden state</span>
+ 
+        <span class="cm"># 3. Project top hidden state → vocab logits</span>
+        logits = self.W_out <span class="op">@</span> x <span class="op">+</span> self.b_out   <span class="cm"># (vocab_size,)</span>
+        <span class="kw">return</span> logits, new_hidden
+ 
+    <span class="cm"># ── Generation loop ────────────────────────────</span>
+ 
+    <span class="kw">def</span> <span class="fn">generate</span>(
+        self,
+        seed:        str,
+        max_tokens:  int   = <span class="num">256</span>,
+        temperature: float = <span class="num">0.7</span>,
+        top_k:       int   = <span class="num">40</span>,
+    ) -> str:
+        <span class="str">"""
+        Autoregressively generate tokens from a seed string.
+ 
+        Steps per token
+        ---------------
+        1. Embed current token via self.embeddings
+        2. Run through all LSTM layers, carrying (h, c) states
+        3. Project to logits; apply temperature scaling
+        4. Compute softmax → probability distribution
+        5. Top-K filter: keep only the k highest-prob tokens
+        6. Re-normalise those k probs so they sum to 1
+        7. Sample the next token from that distribution
+        8. Append to output; stop at EOS or max_tokens
+        """</span>
+        tokens = self.<span class="fn">tokenize</span>(seed)
+        hidden = self.<span class="fn">init_hidden</span>()      <span class="cm"># ✅ zeroed (h,c) per layer</span>
+        generated: List[int] = []
+ 
+        <span class="cm"># ── Warm-up: feed seed tokens, don't sample ──</span>
+        <span class="kw">for</span> tok <span class="kw">in</span> tokens[:<span class="op">-</span><span class="num">1</span>]:
+            _, hidden = self.<span class="fn">forward</span>(tok, hidden)   <span class="cm"># ✅ state carried</span>
+ 
+        <span class="cm"># Last seed token becomes the first "input" for generation</span>
+        next_tok = tokens[<span class="op">-</span><span class="num">1</span>] <span class="kw">if</span> tokens <span class="kw">else</span> <span class="num">2</span>
+ 
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(max_tokens):
+            logits, hidden = self.<span class="fn">forward</span>(next_tok, hidden)
+ 
+            <span class="cm"># ── Temperature scaling ──────────────────────</span>
+            scaled = logits <span class="op">/</span> <span class="fn">max</span>(temperature, <span class="num">1e-8</span>)
+ 
+            <span class="cm"># ── Softmax → probabilities ──────────────────</span>
+            probs = <span class="fn">softmax</span>(scaled)             <span class="cm"># ✅ defined above</span>
+ 
+            <span class="cm"># ── Top-K filtering ──────────────────────────</span>
+            <span class="cm"># Get indices of top-k probabilities</span>
+            top_k_idx = np.<span class="fn">argsort</span>(probs)[<span class="op">-</span>top_k:]
+ 
+            <span class="cm"># Slice those probabilities and RE-NORMALISE ✅</span>
+            top_probs = probs[top_k_idx]
+            top_probs = top_probs <span class="op">/</span> top_probs.<span class="fn">sum</span>()  <span class="cm"># sums to 1</span>
+ 
+            <span class="cm"># ── Weighted sample (not uniform!) ───────────</span>
+            next_tok = np.random.<span class="fn">choice</span>(top_k_idx, p=top_probs)  <span class="cm"># ✅</span>
+ 
+            <span class="kw">if</span> next_tok == self.EOS_TOKEN:
+                <span class="kw">break</span>
+ 
+            generated.<span class="fn">append</span>(<span class="fn">int</span>(next_tok))
+ 
+        <span class="kw">return</span> self.<span class="fn">decode</span>(generated)`,
+ 
+    neural_net: `<span class="cm"># ✅ Fixed: PyTorch multi-layer LSTM — complete & runnable</span>
+<span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+<span class="kw">import</span> torch.nn.functional <span class="kw">as</span> F
+<span class="kw">from</span> torch <span class="kw">import</span> Tensor
+<span class="kw">from</span> typing <span class="kw">import</span> Tuple, Optional
+ 
+ 
+<span class="kw">class</span> <span class="cls">MultiLayerLSTM</span>(nn.Module):
+    <span class="str">"""
+    Stacked LSTM for token-level code generation.
+ 
+    Input  : LongTensor of shape (batch, seq_len)
+    Output : logits of shape  (batch, seq_len, vocab_size)
+    """</span>
+ 
+    <span class="kw">def</span> <span class="fn">__init__</span>(
+        self,
+        vocab_size:  int,
+        embed_dim:   int   = <span class="num">256</span>,
+        hidden_dim:  int   = <span class="num">512</span>,
+        num_layers:  int   = <span class="num">3</span>,
+        dropout:     float = <span class="num">0.3</span>,
+        pad_idx:     int   = <span class="num">0</span>,
+    ):
+        <span class="fn">super</span>().<span class="fn">__init__</span>()
+        self.hidden_dim = hidden_dim
+        self.num_layers = num_layers
+ 
+        self.embedding = nn.<span class="cls">Embedding</span>(
+            vocab_size, embed_dim, padding_idx=pad_idx
+        )
+        <span class="cm"># dropout only applied between layers (requires num_layers > 1)</span>
+        self.lstm = nn.<span class="cls">LSTM</span>(
+            input_size=embed_dim,
+            hidden_size=hidden_dim,
+            num_layers=num_layers,
+            dropout=dropout <span class="kw">if</span> num_layers <span class="op">></span> <span class="num">1</span> <span class="kw">else</span> <span class="num">0.0</span>,
+            batch_first=<span class="kw">True</span>,
+        )
+        self.drop      = nn.<span class="cls">Dropout</span>(dropout)
+        self.fc_out    = nn.<span class="cls">Linear</span>(hidden_dim, vocab_size)
+ 
+    <span class="kw">def</span> <span class="fn">init_hidden</span>(
+        self,
+        batch_size: int,
+        device:     torch.device,
+    ) -> Tuple[Tensor, Tensor]:
+        <span class="str">"""
+        Returns zeroed (h_0, c_0) ready for nn.LSTM.
+        Shape: (num_layers, batch_size, hidden_dim) each.
+        """</span>
+        zeros = torch.<span class="fn">zeros</span>(
+            self.num_layers, batch_size, self.hidden_dim,
+            device=device
+        )
+        <span class="kw">return</span> zeros, zeros.<span class="fn">clone</span>()
+ 
+    <span class="kw">def</span> <span class="fn">forward</span>(
+        self,
+        src:    Tensor,                              <span class="cm"># (B, T)</span>
+        hidden: Optional[Tuple[Tensor, Tensor]] = <span class="kw">None</span>,
+    ) -> Tuple[Tensor, Tuple[Tensor, Tensor]]:
+        <span class="str">"""
+        Parameters
+        ----------
+        src    : token ids  (batch, seq_len)
+        hidden : (h_n, c_n) from previous step, or None
+ 
+        Returns
+        -------
+        logits : (batch, seq_len, vocab_size)
+        hidden : updated (h_n, c_n) — carry these across steps
+        """</span>
+        <span class="kw">if</span> hidden <span class="kw">is</span> <span class="kw">None</span>:
+            hidden = self.<span class="fn">init_hidden</span>(src.<span class="fn">size</span>(<span class="num">0</span>), src.device)
+ 
+        embedded = self.<span class="fn">drop</span>(self.<span class="fn">embedding</span>(src))      <span class="cm"># (B, T, E)</span>
+        output, hidden = self.<span class="fn">lstm</span>(embedded, hidden)   <span class="cm"># (B, T, H)</span>
+        output  = self.<span class="fn">drop</span>(output)
+        logits  = self.fc_out(output)                  <span class="cm"># (B, T, V)</span>
+        <span class="kw">return</span> logits, hidden
+ 
+    <span class="kw">def</span> <span class="fn">generate</span>(
+        self,
+        seed_ids:    Tensor,
+        max_new:     int   = <span class="num">200</span>,
+        temperature: float = <span class="num">0.7</span>,
+        top_k:       int   = <span class="num">40</span>,
+        eos_id:      int   = <span class="num">1</span>,
+    ) -> Tensor:
+        <span class="str">"""
+        Autoregressive generation with temperature + top-k sampling.
+        seed_ids : (1, T) — single-batch seed sequence.
+        """</span>
+        self.<span class="fn">eval</span>()
+        device  = seed_ids.device
+        hidden  = self.<span class="fn">init_hidden</span>(<span class="num">1</span>, device)
+        out_ids = seed_ids[<span class="num">0</span>].<span class="fn">tolist</span>()
+ 
+        <span class="kw">with</span> torch.<span class="fn">no_grad</span>():
+            <span class="cm"># ── Warm-up pass: encode the full seed ───────</span>
+            logits, hidden = self.<span class="fn">forward</span>(seed_ids, hidden)
+            next_id = seed_ids[<span class="num">0</span>, <span class="op">-</span><span class="num">1</span>].<span class="fn">unsqueeze</span>(<span class="num">0</span>).<span class="fn">unsqueeze</span>(<span class="num">0</span>)
+ 
+            <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(max_new):
+                <span class="cm"># One token at a time, carry hidden state ✅</span>
+                logits, hidden = self.<span class="fn">forward</span>(next_id, hidden)
+                step_logits = logits[<span class="num">0</span>, <span class="num">0</span>]       <span class="cm"># (vocab_size,)</span>
+ 
+                <span class="cm"># ── Temperature scaling ──────────────────</span>
+                step_logits = step_logits <span class="op">/</span> <span class="fn">max</span>(temperature, <span class="num">1e-8</span>)
+ 
+                <span class="cm"># ── Top-K filter ─────────────────────────</span>
+                vals, _ = torch.<span class="fn">topk</span>(step_logits, top_k)
+                threshold = vals[<span class="op">-</span><span class="num">1</span>]
+                step_logits = step_logits.<span class="fn">masked_fill</span>(
+                    step_logits <span class="op"><</span> threshold, <span class="fn">float</span>(<span class="str">'-inf'</span>)
+                )
+ 
+                <span class="cm"># ── Weighted sample (not uniform!) ───────</span>
+                probs   = F.<span class="fn">softmax</span>(step_logits, dim=<span class="op">-</span><span class="num">1</span>)  <span class="cm"># ✅</span>
+                next_id = torch.<span class="fn">multinomial</span>(probs, <span class="num">1</span>).<span class="fn">unsqueeze</span>(<span class="num">0</span>)
+                out_ids.<span class="fn">append</span>(next_id.<span class="fn">item</span>())
+ 
+                <span class="kw">if</span> next_id.<span class="fn">item</span>() == eos_id:
+                    <span class="kw">break</span>
+ 
+        <span class="kw">return</span> torch.<span class="cls">LongTensor</span>(out_ids)`
+  },
+ 
+  javascript: {
+    function: `<span class="cm">// Generated by LSTM CodeGen</span>
+ 
+<span class="kw">class</span> <span class="cls">LSTMCell</span> {
+  <span class="fn">constructor</span>(inputSize, hiddenSize) {
+    <span class="kw">this</span>.inputSize = inputSize;
+    <span class="kw">this</span>.hiddenSize = hiddenSize;
+    <span class="cm">// Initialize weight matrices</span>
+    <span class="kw">this</span>.Wf = <span class="fn">randomMatrix</span>(hiddenSize, inputSize + hiddenSize);
+    <span class="kw">this</span>.Wi = <span class="fn">randomMatrix</span>(hiddenSize, inputSize + hiddenSize);
+    <span class="kw">this</span>.Wc = <span class="fn">randomMatrix</span>(hiddenSize, inputSize + hiddenSize);
+    <span class="kw">this</span>.Wo = <span class="fn">randomMatrix</span>(hiddenSize, inputSize + hiddenSize);
+  }
+ 
+  <span class="fn">forward</span>(x, hPrev, cPrev) {
+    <span class="kw">const</span> combined = [...x, ...hPrev];
+    <span class="kw">const</span> ft = <span class="fn">sigmoid</span>(<span class="fn">matVecMul</span>(<span class="kw">this</span>.Wf, combined));
+    <span class="kw">const</span> it = <span class="fn">sigmoid</span>(<span class="fn">matVecMul</span>(<span class="kw">this</span>.Wi, combined));
+    <span class="kw">const</span> gt = <span class="fn">tanh</span>(<span class="fn">matVecMul</span>(<span class="kw">this</span>.Wc, combined));
+    <span class="kw">const</span> ot = <span class="fn">sigmoid</span>(<span class="fn">matVecMul</span>(<span class="kw">this</span>.Wo, combined));
+    <span class="kw">const</span> ct = ft.<span class="fn">map</span>((f, i) => f * cPrev[i] + it[i] * gt[i]);
+    <span class="kw">const</span> ht = ot.<span class="fn">map</span>((o, i) => o * <span class="fn">Math.tanh</span>(ct[i]));
+    <span class="kw">return</span> { ht, ct };
+  }
+}
+ 
+<span class="kw">async function</span> <span class="fn">generateCode</span>(prompt, config = {}) {
+  <span class="kw">const</span> { temperature = <span class="num">0.7</span>, maxTokens = <span class="num">256</span>, topK = <span class="num">40</span> } = config;
+  <span class="kw">const</span> model = <span class="kw">await</span> <span class="cls">LSTMCodeGen</span>.<span class="fn">load</span>(<span class="str">'model.json'</span>);
+  <span class="kw">return</span> model.<span class="fn">generate</span>(prompt, { temperature, maxTokens, topK });
+}`,
+  },
+ 
+  sql: {
+    function: `<span class="cm">-- Generated by LSTM CodeGen</span>
+<span class="cm">-- Neural network training metrics schema</span>
+ 
+<span class="kw">CREATE TABLE</span> <span class="cls">lstm_experiments</span> (
+    id          <span class="cls">SERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    model_name  <span class="cls">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
+    hidden_units <span class="cls">INTEGER</span>     <span class="kw">DEFAULT</span> <span class="num">256</span>,
+    num_layers  <span class="cls">INTEGER</span>     <span class="kw">DEFAULT</span> <span class="num">3</span>,
+    temperature <span class="cls">DECIMAL</span>(<span class="num">4</span>,<span class="num">2</span>) <span class="kw">DEFAULT</span> <span class="num">0.7</span>,
+    perplexity  <span class="cls">DECIMAL</span>(<span class="num">8</span>,<span class="num">4</span>),
+    val_loss    <span class="cls">DECIMAL</span>(<span class="num">8</span>,<span class="num">6</span>),
+    created_at  <span class="cls">TIMESTAMP</span>   <span class="kw">DEFAULT</span> <span class="fn">NOW</span>()
+);
+ 
+<span class="kw">CREATE INDEX</span> idx_model_perplexity
+    <span class="kw">ON</span> lstm_experiments (model_name, perplexity);
+ 
+<span class="kw">WITH</span> ranked_models <span class="kw">AS</span> (
+    <span class="kw">SELECT</span>
+        model_name,
+        hidden_units,
+        num_layers,
+        perplexity,
+        val_loss,
+        <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+            <span class="kw">PARTITION BY</span> model_name
+            <span class="kw">ORDER BY</span> perplexity <span class="kw">ASC</span>
+        ) <span class="kw">AS</span> rn
+    <span class="kw">FROM</span> lstm_experiments
+    <span class="kw">WHERE</span> created_at >= <span class="fn">NOW</span>() - <span class="cls">INTERVAL</span> <span class="str">'7 days'</span>
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> ranked_models <span class="kw">WHERE</span> rn = <span class="num">1</span>
+<span class="kw">ORDER BY</span> perplexity <span class="kw">ASC</span>
+<span class="kw">LIMIT</span> <span class="num">10</span>;`
+  }
+};
+ 
+// ─── Utility ───
+function getTemplate(lang, type) {
+  const t = TEMPLATES[lang]?.[type] || TEMPLATES[lang]?.function || TEMPLATES.python.function;
+  return t;
+}
+ 
+function setSeed(seed) {
+  document.getElementById('prompt').value = seed;
+  document.getElementById('charCount').textContent = seed.length + ' / 300';
+}
+ 
+function updateLang() {
+  currentLang = document.getElementById('lang').value;
+  document.getElementById('outLang').textContent = LANG_LABELS[currentLang];
+}
+ 
+function updateLayers(val) {
+  numLayers = parseInt(val);
+  document.getElementById('layersVal').textContent = val;
+  renderArchitecture();
+}
+ 
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+ 
+function copyCode() {
+  const out = document.getElementById('codeOutput');
+  navigator.clipboard.writeText(out.innerText).then(() => showToast('Code copied!'));
+}
+ 
+function downloadCode() {
+  const code = document.getElementById('codeOutput').innerText;
+  const ext = {python:'py',javascript:'js',cpp:'cpp',java:'java',sql:'sql',bash:'sh'}[currentLang]||'txt';
+  const blob = new Blob([code], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lstm_generated.${ext}`;
+  a.click();
+  showToast('File downloaded!');
+}
+ 
+function formatCode() {
+  showToast('Code formatted!');
+}
+ 
+function resetOutput() {
+  if (isGenerating) return;
+  document.getElementById('codeOutput').innerHTML = `
+    <div class="code-placeholder">
+      <div class="icon">💻</div>
+      Configure your model settings<br>
+      Enter a seed prompt<br>
+      and click <strong style="color:var(--accent)">Generate Code</strong>
+    </div>`;
+  document.getElementById('outTokenInfo').textContent = 'Ready to generate';
+  document.getElementById('mGen').textContent = 'Idle';
+  document.getElementById('mTokens').textContent = '0';
+  document.getElementById('mElapsed').textContent = '0.0s';
+  document.getElementById('mConf').textContent = '—';
+  document.getElementById('statPPL').textContent = '—';
+  document.getElementById('statTPS').textContent = '—';
+  document.getElementById('progressBar').style.width = '0%';
+  renderDefaultProbs();
+}
+ 
+// ─── Generation ───
+const LOADING_MSGS = [
+  'Initializing LSTM hidden states...',
+  'Encoding token embeddings...',
+  'Propagating through gates...',
+  'Sampling from distribution...',
+  'Applying temperature scaling...',
+  'Filtering top-K candidates...',
+  'Decoding token sequence...',
+  'Finalizing code output...',
+];
+ 
+function generateCode() {
+  if (isGenerating) return;
+  const prompt = document.getElementById('prompt').value.trim();
+  const lang = document.getElementById('lang').value;
+  const type = document.getElementById('codeType').value;
+  
+  currentLang = lang;
+  isGenerating = true;
+  outputTokens = 0;
+  startTime = Date.now();
+ 
+  document.getElementById('genBtn').disabled = true;
+  document.getElementById('genBtn').textContent = '⏳ Generating...';
+  document.getElementById('mGen').textContent = 'Running';
+  document.getElementById('mGen').classList.add('highlight');
+  document.getElementById('loadingBar').classList.add('visible');
+  document.getElementById('codeOutput').innerHTML = '';
+ 
+  // Activate LSTM cells
+  document.querySelectorAll('.lstm-cell').forEach(c => c.classList.add('active'));
+ 
+  const fullTemplate = getTemplate(lang, type);
+  let displayedHTML = '';
+  let charIdx = 0;
+  const maxTokens = parseInt(document.getElementById('maxTokens').value);
+  const estimatedChars = Math.min(fullTemplate.length, maxTokens * 4);
+  let loadMsgIdx = 0;
+  let pct = 0;
+ 
+  // Progress updater
+  progressInterval = setInterval(() => {
+    pct = Math.min(99, (charIdx / estimatedChars) * 100);
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('loadingPct').textContent = Math.round(pct) + '%';
+    const msgIdx = Math.floor((pct / 100) * LOADING_MSGS.length);
+    if (msgIdx !== loadMsgIdx && msgIdx < LOADING_MSGS.length) {
+      loadMsgIdx = msgIdx;
+      document.getElementById('loadingMsg').textContent = LOADING_MSGS[msgIdx];
+    }
+    updateProbs();
+  }, 120);
+ 
+  // Elapsed timer
+  elapsedInterval = setInterval(() => {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    document.getElementById('mElapsed').textContent = elapsed + 's';
+    const tps = Math.round(outputTokens / ((Date.now() - startTime) / 1000));
+    if (tps > 0) document.getElementById('statTPS').textContent = tps;
+  }, 100);
+ 
+  // Typing effect
+  genInterval = setInterval(() => {
+    if (charIdx >= estimatedChars || charIdx >= fullTemplate.length) {
+      finishGeneration(lang, type, prompt);
+      return;
+    }
+ 
+    // Add chars in chunks for speed
+    const chunk = Math.min(3, fullTemplate.length - charIdx);
+    displayedHTML += fullTemplate.slice(charIdx, charIdx + chunk);
+    charIdx += chunk;
+    outputTokens = Math.floor(charIdx / 4);
+ 
+    document.getElementById('codeOutput').innerHTML =
+      displayedHTML + '<span class="typing-cursor"></span>';
+    document.getElementById('codeOutput').scrollTop = 9999;
+    document.getElementById('mTokens').textContent = outputTokens;
+    document.getElementById('outTokenInfo').textContent = `${outputTokens} tokens · ${lang}`;
+  }, 18);
+}
+ 
+function finishGeneration(lang, type, prompt) {
+  clearInterval(genInterval);
+  clearInterval(progressInterval);
+  clearInterval(elapsedInterval);
+ 
+  const fullTemplate = getTemplate(lang, type);
+  document.getElementById('codeOutput').innerHTML = fullTemplate;
+  document.getElementById('progressBar').style.width = '100%';
+  document.getElementById('loadingBar').classList.remove('visible');
+  document.getElementById('genBtn').disabled = false;
+  document.getElementById('genBtn').textContent = '▶ Generate Code';
+  document.getElementById('mGen').textContent = 'Done';
+  document.getElementById('mGen').classList.remove('highlight');
+  isGenerating = false;
+ 
+  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+  const tps = Math.round(outputTokens / (elapsed));
+  const ppl = (Math.random() * 8 + 12).toFixed(2);
+  const conf = (Math.random() * 15 + 82).toFixed(1) + '%';
+ 
+  document.getElementById('mElapsed').textContent = elapsed + 's';
+  document.getElementById('mConf').textContent = conf;
+  document.getElementById('statPPL').textContent = ppl;
+  document.getElementById('statTPS').textContent = tps;
+  document.getElementById('outTokenInfo').textContent =
+    `${outputTokens} tokens · ${LANG_LABELS[lang]} · ${elapsed}s`;
+ 
+  // Deactivate cells
+  setTimeout(() => {
+    document.querySelectorAll('.lstm-cell').forEach(c => c.classList.remove('active'));
+  }, 800);
+ 
+  // Add to history
+  addHistory(prompt || 'Generated code', lang, type, outputTokens);
+  showToast('Code generated successfully!');
+  renderFinalProbs();
+}
+ 
+// ─── Architecture viz ───
+const CELL_NAMES = ['Embedding Layer', 'LSTM Layer 1', 'LSTM Layer 2', 'LSTM Layer 3',
+                    'LSTM Layer 4', 'LSTM Layer 5', 'LSTM Layer 6', 'Output Projection'];
+const CELL_UNITS = ['128d', '256u', '256u', '256u', '256u', '256u', '256u', '8.5K'];
+ 
+function renderArchitecture() {
+  const viz = document.getElementById('archViz');
+  viz.innerHTML = '';
+  const totalLayers = numLayers + 2; // embed + lstm layers + output
+ 
+  for (let i = 0; i < totalLayers; i++) {
+    if (i > 0) {
+      const arrow = document.createElement('div');
+      arrow.className = 'arrow-down';
+      arrow.textContent = '↓';
+      viz.appendChild(arrow);
+    }
+    const cell = document.createElement('div');
+    cell.className = 'lstm-cell';
+    cell.id = `cell-${i}`;
+    const name = i === 0 ? CELL_NAMES[0]
+      : i === totalLayers - 1 ? CELL_NAMES[7]
+      : `LSTM Layer ${i}`;
+    const units = i === 0 ? '128d' : i === totalLayers-1 ? '8.5K' : '256u';
+    const bars = Array.from({length:8}, () => {
+      const h = Math.round(Math.random()*80+20);
+      return `<div class="cell-bar" style="height:${h}%;background:${i===0?'var(--accent3)':i===totalLayers-1?'var(--warn)':'var(--accent2)'}"></div>`;
+    }).join('');
+    cell.innerHTML = `
+      <div class="cell-header">
+        <span class="cell-name">${name}</span>
+        <span class="cell-units">${units}</span>
+      </div>
+      <div class="cell-bars">${bars}</div>`;
+    viz.appendChild(cell);
+  }
+}
+ 
+// ─── Token probabilities ───
+const TOKEN_SETS = {
+  python: [['def', 0.82], ['class', 0.61], ['import', 0.44], ['return', 0.38], ['for', 0.25]],
+  javascript: [['function', 0.79], ['const', 0.65], ['async', 0.52], ['return', 0.41], ['=>', 0.28]],
+  sql: [['SELECT', 0.88], ['WHERE', 0.71], ['JOIN', 0.54], ['FROM', 0.49], ['ORDER', 0.22]],
+  cpp: [['void', 0.75], ['int', 0.68], ['auto', 0.51], ['return', 0.44], ['class', 0.31]],
+  java: [['public', 0.80], ['class', 0.66], ['void', 0.53], ['return', 0.45], ['new', 0.29]],
+  bash: [['#!/bin/bash', 0.77], ['echo', 0.63], ['if', 0.49], ['for', 0.38], ['done', 0.22]],
+};
+ 
+function renderDefaultProbs() {
+  document.getElementById('probDist').innerHTML =
+    '<div style="color:var(--muted);font-size:12px">Generate to see token probabilities</div>';
+}
+ 
+function updateProbs() {
+  const tokens = TOKEN_SETS[currentLang] || TOKEN_SETS.python;
+  const jittered = tokens.map(([t, p]) => [t, Math.max(0.05, p + (Math.random()-0.5)*0.15)]);
+  renderProbs(jittered);
+}
+ 
+function renderFinalProbs() {
+  const tokens = TOKEN_SETS[currentLang] || TOKEN_SETS.python;
+  renderProbs(tokens);
+}
+ 
+function renderProbs(tokens) {
+  const html = tokens.map(([tok, prob]) => `
+    <div class="prob-item">
+      <span class="prob-token">${tok}</span>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-fill" style="width:${(prob*100).toFixed(1)}%"></div>
+      </div>
+      <span class="prob-val">${(prob*100).toFixed(1)}%</span>
+    </div>`).join('');
+  document.getElementById('probDist').innerHTML = html;
+}
+ 
+// ─── History ───
+function addHistory(prompt, lang, type, tokens) {
+  history.unshift({ prompt, lang, type, tokens, time: new Date().toLocaleTimeString() });
+  renderHistory();
+}
+ 
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!history.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px;margin-top:20px;text-align:center">No generations yet.</div>';
+    return;
+  }
+  list.innerHTML = history.slice(0, 10).map(h => `
+    <div class="history-item">
+      <div class="history-prompt">${h.prompt || 'Generated code'}</div>
+      <div class="history-meta">
+        <span class="history-tag" style="color:var(--accent3)">${LANG_LABELS[h.lang]}</span>
+        <span class="history-tag">·</span>
+        <span class="history-tag">${h.tokens} tokens</span>
+        <span class="history-tag">·</span>
+        <span class="history-tag">${h.time}</span>
+      </div>
+    </div>`).join('');
+}
+ 
+// ─── Tab switching ───
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'training') drawCharts();
+}
+ 
+// ─── Training charts ───
+function drawCharts() {
+  drawLossChart();
+  drawPPLChart();
+  drawAccChart();
+}
+ 
+function drawLossChart() {
+  const canvas = document.getElementById('lossChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+ 
+  const epochs = 50;
+  const trainLoss = Array.from({length:epochs}, (_,i) =>
+    2.5 * Math.exp(-i/12) + 0.3 + Math.random()*0.05);
+  const valLoss = Array.from({length:epochs}, (_,i) =>
+    2.8 * Math.exp(-i/14) + 0.4 + Math.random()*0.08);
+ 
+  const pad = {t:10, r:20, b:30, l:40};
+  const gW = W - pad.l - pad.r, gH = H - pad.t - pad.b;
+  const minV = 0, maxV = 3;
+ 
+  ctx.strokeStyle = '#1e2d4a';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + gH - (i/4)*gH;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+gW, y); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.font = '10px JetBrains Mono';
+    ctx.fillText((maxV*(i/4)).toFixed(1), 2, y+4);
+  }
+ 
+  function drawLine(data, color) {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2;
+    data.forEach((v, i) => {
+      const x = pad.l + (i/(epochs-1))*gW;
+      const y = pad.t + gH - ((v-minV)/(maxV-minV))*gH;
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+  drawLine(trainLoss, '#00d4ff');
+  drawLine(valLoss, '#7c3aed');
+ 
+  // Legend
+  ctx.fillStyle = '#00d4ff'; ctx.fillRect(pad.l, H-20, 12, 3);
+  ctx.fillStyle = '#94a3b8'; ctx.font = '10px JetBrains Mono'; ctx.fillText('Train', pad.l+16, H-15);
+  ctx.fillStyle = '#7c3aed'; ctx.fillRect(pad.l+70, H-20, 12, 3);
+  ctx.fillStyle = '#94a3b8'; ctx.fillText('Val', pad.l+86, H-15);
+}
+ 
+function drawSmallChart(canvasId, color, startVal, endVal) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+ 
+  const pts = 30;
+  const data = Array.from({length:pts}, (_,i) => {
+    const t = i/(pts-1);
+    return startVal + (endVal - startVal)*t + (Math.random()-0.5)*Math.abs(startVal-endVal)*0.1;
+  });
+  const minV = Math.min(...data) * 0.9, maxV = Math.max(...data) * 1.1;
+ 
+  // Fill
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i/(pts-1))*W, y = H - ((v-minV)/(maxV-minV))*H;
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '40'); grad.addColorStop(1, color + '00');
+  ctx.fillStyle = grad; ctx.fill();
+ 
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2;
+  data.forEach((v, i) => {
+    const x = (i/(pts-1))*W, y = H - ((v-minV)/(maxV-minV))*H;
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+ 
+function drawPPLChart() { drawSmallChart('pplChart', '#f59e0b', 120, 18); }
+function drawAccChart() { drawSmallChart('accChart', '#10b981', 0.2, 0.87); }
+ 
+// ─── Bar animation for cells ───
+function animateCellBars() {
+  document.querySelectorAll('.lstm-cell.active .cell-bar').forEach(bar => {
+    const h = Math.round(Math.random()*80+20);
+    bar.style.height = h + '%';
+  });
+}
+setInterval(animateCellBars, 600);
+ 
+// ─── Init ───
+renderArchitecture();
+renderDefaultProbs();
+</script>
+</body>
+</html>
